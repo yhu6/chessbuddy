@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChessBuddy</title>
+  <link rel="stylesheet" href="/vendor/cm-chessboard/assets/chessboard.css">
+  <link rel="stylesheet" href="/vendor/cm-chessboard/assets/extensions/markers/markers.css">
+  <link rel="stylesheet" href="/vendor/cm-chessboard/assets/extensions/arrows/arrows.css">
+  <link rel="stylesheet" href="/vendor/cm-chessboard/assets/extensions/promotion-dialog/promotion-dialog.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">♞ Chess<span>Buddy</span></a>
+    <nav>
+      <a href="#/">New game</a>
+      <a href="#/" data-scroll="#games-list">Games</a>
+      <a href="#/" data-scroll="#import-box">Import PGN</a>
+    </nav>
+    <span id="engineBadge" class="engine-badge" title="engine">…</span>
+  </header>
+
+  <main>
+    <!-- ================= HOME ================= -->
+    <section id="view-home" hidden>
+      <div class="home-grid">
+        <form id="newGameForm" class="card">
+          <h2>New game</h2>
+
+          <label class="field-label">Mode</label>
+          <div class="mode-cards" id="modeCards">
+            <label class="mode-card"><input type="radio" name="mode" value="engine" checked>
+              <b>vs Engine</b><small>train against Stockfish</small></label>
+            <label class="mode-card"><input type="radio" name="mode" value="hotseat">
+              <b>2 Players</b><small>one screen, board flips</small></label>
+            <label class="mode-card"><input type="radio" name="mode" value="online">
+              <b>Online link</b><small>share a URL to play</small></label>
+          </div>
+
+          <label class="field-label" id="sideLabel">Your side</label>
+          <div class="side-toggle" id="sideToggle">
+            <label><input type="radio" name="human_color" value="white" checked> ♔ White</label>
+            <label><input type="radio" name="human_color" value="black"> ♚ Black</label>
+          </div>
+
+          <label class="field-label" id="levelLabel">Engine level <span id="levelOut">4 · ~1350 Elo</span></label>
+          <input type="range" id="levelInput" min="1" max="10" value="4" step="1">
+
+          <label class="field-label">Time control <span id="tcOut">10 min + 5 s</span></label>
+          <div class="tc-presets" id="tcPresets"></div>
+          <div class="tc-custom">
+            <span>Custom:</span>
+            <input type="number" id="tcMin" min="1" max="180" placeholder="min" value="10"> min +
+            <input type="number" id="tcInc" min="0" max="60" placeholder="sec" value="5"> s
+            <label class="chk"><input type="checkbox" id="tcUnlimited"> No clock</label>
+          </div>
+
+          <label class="field-label">Names <small>(optional)</small></label>
+          <div class="names-row">
+            <input type="text" id="whiteName" maxlength="30" placeholder="White">
+            <input type="text" id="blackName" maxlength="30" placeholder="Black">
+          </div>
+
+          <label class="chk" id="assistRow" hidden><input type="checkbox" id="assistChk">
+            Allow hints in this online game</label>
+
+          <button type="submit" class="primary">Create game</button>
+          <p class="hint-text" id="joinHint" hidden></p>
+        </form>
+
+        <div class="card" id="games-list">
+          <h2>Games</h2>
+          <table class="games-table"><tbody id="gamesTableBody"></tbody></table>
+        </div>
+
+        <div class="card" id="import-box">
+          <h2>Import PGN</h2>
+          <p class="hint-text">Paste any PGN to review it move by move.</p>
+          <textarea id="pgnInput" rows="6" placeholder='[Event "?"] ... 1. e4 e5 ...'></textarea>
+          <button id="importBtn" class="primary">Import &amp; review</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PLAY ================= -->
+    <section id="view-play" hidden>
+      <div class="play-grid">
+        <div class="board-col">
+          <div class="board-wrap"><div id="playBoard"></div></div>
+          <div class="board-footer" id="playFooter"></div>
+        </div>
+        <aside class="side-col">
+          <div class="clock-row" id="clockBlack">
+            <span class="cname" id="nameBlack">Black</span>
+            <span class="ctime" id="timeBlack">--:--</span>
+          </div>
+          <div class="clock-row" id="clockWhite">
+            <span class="cname" id="nameWhite">White</span>
+            <span class="ctime" id="timeWhite">--:--</span>
+          </div>
+
+          <div id="pauseBanner" class="banner" hidden></div>
+
+          <ol id="playMoves" class="move-list"></ol>
+
+          <div class="controls">
+            <button id="btnHint" class="ctl">💡 Hint</button>
+            <button id="btnTakeback" class="ctl">↩ Takeback</button>
+            <button id="btnPause" class="ctl">⏸ Pause</button>
+            <button id="btnResign" class="ctl danger">🏳 Resign</button>
+            <a id="btnPgn" class="ctl" download>⬇ PGN</a>
+          </div>
+
+          <div id="hintPanel" class="hint-panel" hidden></div>
+          <div id="gameBanner" class="banner big" hidden></div>
+          <div id="analyzePanel" hidden></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= REPLAY ================= -->
+    <section id="view-replay" hidden>
+      <div class="play-grid">
+        <div class="board-col">
+          <div class="board-wrap"><div id="replayBoard"></div></div>
+          <div class="board-footer" id="replayFooter"></div>
+        </div>
+        <aside class="side-col">
+          <div class="game-head" id="replayHead"></div>
+          <div class="eval-graph-wrap" id="evalGraphWrap" hidden>
+            <svg id="evalGraph" viewBox="0 0 400 96" preserveAspectRatio="none"></svg>
+          </div>
+          <ol id="replayMoves" class="move-list"></ol>
+          <div class="stepper">
+            <button id="stFirst">⏮</button><button id="stPrev">◀</button>
+            <span id="stPos">0 / 0</span>
+            <button id="stNext">▶</button><button id="stLast">⏭</button>
+          </div>
+          <div class="controls">
+            <a id="replayPgn" class="ctl" download>⬇ PGN</a>
+            <button id="replayCopy" class="ctl">⧉ Copy PGN</button>
+            <button id="replayAnalyze" class="ctl">🔍 Analyze</button>
+          </div>
+          <div id="replayAnalysisNote" class="hint-text"></div>
+          <div id="legend" class="legend" hidden>
+            <span class="q best">★ best</span><span class="q inaccuracy">?! inaccuracy</span>
+            <span class="q mistake">? mistake</span><span class="q blunder">?? blunder</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

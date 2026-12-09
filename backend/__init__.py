@@ -1,0 +1,1 @@
+"""ChessBuddy backend package."""
