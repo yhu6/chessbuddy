@@ -165,6 +165,8 @@ class GameService:
                     k: m[k]
                     for k in ("ply", "uci", "san", "fen_after", "clk_ms",
                               "hint_used", "eval_cp", "eval_mate", "best_move",
+                              "quality", "loss_cp", "best_san", "best_line_san",
+                              "refut_uci", "refut_san", "refut_line_san", "why",
                               "took_ms")
                 }
                 for m in moves

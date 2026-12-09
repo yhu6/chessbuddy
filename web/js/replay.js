@@ -144,14 +144,25 @@ function render() {
   if (ply > 0 && S.moves[ply - 1] === S.moves[N - 1]) checkSquare = S.check_square;
   boardCtx.markLastMove(last, checkSquare);
 
-  // move list
+  // analysis arrows for the current move (green = better, red = punishment)
   const analyzed = g.analysis_status === "done";
+  const cur = ply > 0 ? S.moves[ply - 1] : null;
+  if (analyzed && cur && cur.quality) {
+    boardCtx.showAnalysisArrows(cur.best_move, cur.refut_uci);
+  } else {
+    boardCtx.showAnalysisArrows(null, null);
+  }
+
+  // move list
   renderMoveList($("replayMoves"), S.moves, {
     currentPly: ply,
     showBadges: analyzed,
     startEval: g.start_eval_cp,
   });
   $("legend").hidden = !analyzed;
+
+  // explanation panel for the current move
+  renderWhy(cur, analyzed);
 
   // stepper
   $("stPos").textContent = `${ply} / ${N}`;
@@ -171,6 +182,54 @@ function render() {
 function fmtTc(g) {
   const m = Math.round(g.tc_base_s / 60);
   return `${m}+${g.tc_inc_s || 0}`;
+}
+
+// ------------------------------------------------------------------ why panel
+const QUALITY_LABEL = {
+  best: "best", good: "good", inaccuracy: "inaccuracy",
+  mistake: "mistake", blunder: "blunder",
+};
+const QUALITY_GLYPH = { best: "★", good: "", inaccuracy: "?!", mistake: "?", blunder: "??" };
+
+function renderWhy(m, analyzed) {
+  const box = $("replayWhy");
+  if (!analyzed || !m || !m.quality) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = "";
+
+  const num = Math.ceil(m.ply / 2);
+  const dot = m.ply % 2 === 1 ? `${num}.` : `${num}...`;
+  const head = el("div", "why-head");
+  head.appendChild(el("span", "why-san", `${dot} ${m.san}`));
+  const glyph = QUALITY_GLYPH[m.quality] || "";
+  const label = QUALITY_LABEL[m.quality] || m.quality;
+  head.appendChild(el("span", `q ${m.quality}`, glyph ? `${glyph} ${label}` : label));
+  box.appendChild(head);
+
+  if (m.why) box.appendChild(el("p", "why-text", m.why));
+
+  if (m.quality !== "best" && m.best_san) {
+    const p = el("p", "why-line");
+    p.appendChild(el("span", null, "Better was "));
+    p.appendChild(el("b", null, m.best_san));
+    if (m.best_line_san) p.appendChild(el("span", null, `  (${m.best_line_san})`));
+    box.appendChild(p);
+  }
+  if (m.quality === "inaccuracy" || m.quality === "mistake" || m.quality === "blunder") {
+    if (m.refut_line_san) {
+      const p = el("p", "why-line refut");
+      p.appendChild(el("span", null, "Punished by "));
+      p.appendChild(el("b", null, m.refut_line_san));
+      box.appendChild(p);
+    }
+    if (m.loss_cp !== null && m.loss_cp !== undefined) {
+      box.appendChild(el("p", "why-meta", `eval swing −${(m.loss_cp / 100).toFixed(1)} for the mover`));
+    }
+  }
 }
 
 function drawGraph() {

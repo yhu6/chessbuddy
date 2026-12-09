@@ -38,6 +38,11 @@ def _time_control_tag(base_s: int | None, inc_s: int | None) -> str:
     return f"{base_s}+{inc_s or 0}"
 
 
+# standard PGN numeric annotation glyphs: ?! = $6, ? = $2, ?? = $4
+# ("best" gets no glyph — engine-top-choice is not a PGN annotation)
+QUALITY_NAG = {"inaccuracy": 6, "mistake": 2, "blunder": 4}
+
+
 def build_pgn(game: dict, moves: list[dict]) -> str:
     pgn_game = chess.pgn.Game()
     h = pgn_game.headers
@@ -72,7 +77,11 @@ def build_pgn(game: dict, moves: list[dict]) -> str:
     for m in moves:
         move = chess.Move.from_uci(m["uci"])
         node = node.add_variation(move)
+        if m.get("quality") in QUALITY_NAG:
+            node.nags = {QUALITY_NAG[m["quality"]]}
         tags = []
+        if m.get("why"):
+            tags.append(m["why"])
         if m["clk_ms"] is not None:
             tags.append(f"[%clk {fmt_clk(m['clk_ms'])}]")
         if m["hint_used"]:

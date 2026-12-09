@@ -160,6 +160,17 @@ export function createBoard(containerId, { orientation = "white", onUserMove }) 
     board.removeArrows();
   }
 
+  // Analysis view: green = engine's better move, red = how the opponent punishes
+  function showAnalysisArrows(bestUci, refutUci) {
+    board.removeArrows();
+    if (bestUci && bestUci.length >= 4) {
+      board.addArrow(ARROW_TYPE.success, bestUci.slice(0, 2), bestUci.slice(2, 4));
+    }
+    if (refutUci && refutUci.length >= 4) {
+      board.addArrow(ARROW_TYPE.danger, refutUci.slice(0, 2), refutUci.slice(2, 4));
+    }
+  }
+
   return {
     board,
     setPosition,
@@ -169,5 +180,6 @@ export function createBoard(containerId, { orientation = "white", onUserMove }) 
     markLastMove,
     showHintArrow,
     clearArrows,
+    showAnalysisArrows,
   };
 }

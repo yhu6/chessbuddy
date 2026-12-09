@@ -309,6 +309,10 @@ def test_analysis_flow(tmp_path):
             moves = store.moves(gid)
             assert all(m["eval_cp"] is not None for m in moves)
             assert moves[0]["best_move"] is not None  # alternative to e4
+            assert all(
+                m["quality"] in ("best", "good", "inaccuracy", "mistake", "blunder")
+                for m in moves
+            )
             text = build_pgn(g, moves)
             assert "[%eval" in text
         finally:

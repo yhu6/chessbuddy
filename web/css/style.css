@@ -178,6 +178,15 @@ textarea { width: 100%; margin: 8px 0; font-family: ui-monospace, Menlo, Consola
 .q.mistake { color: #e08d52; }
 .q.blunder { color: var(--bad); }
 
+.why-panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 13px; }
+.why-panel .why-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.why-panel .why-san { font-weight: 700; font-size: 14.5px; }
+.why-panel .why-text { margin: 7px 0 0; color: var(--fg); line-height: 1.45; }
+.why-panel .why-line { margin: 6px 0 0; color: var(--dim); }
+.why-panel .why-line b { color: var(--accent2); font-weight: 700; }
+.why-panel .why-line.refut b { color: var(--bad); }
+.why-panel .why-meta { margin: 6px 0 0; color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
 .move-list .q::after { content: attr(data-sym); font-weight: 700; }
 .move-list .q.best::after { content: " ★"; color: var(--accent2); }
 .move-list .q.inaccuracy::after { content: " ?!"; color: var(--warn); }

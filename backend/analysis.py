@@ -2,7 +2,10 @@
 
 Scores every position (start + after each ply) with the analyzer engine,
 storing white-POV evals per ply and the engine's best alternative for each
-played move. One analysis at a time (2-vCPU host); the client polls
+played move — then classifies each move (best/good/?!/?/??) and records an
+engine-grounded explanation: the better line (the PV before the move), the
+punishment line (the PV after it), and a human "why" sentence from
+backend/coach.py. One analysis at a time (2-vCPU host); the client polls
 `analysis_status` / `analysis_progress` via the normal state endpoint.
 """
 from __future__ import annotations
@@ -13,6 +16,7 @@ import logging
 import chess
 
 from . import config
+from . import coach
 from .game import GameError
 
 log = logging.getLogger("chessbuddy.analysis")
@@ -49,6 +53,8 @@ class AnalysisRunner:
                 moves = self.store.moves(game_id)
                 board = chess.Board()
                 total = len(moves) + 1
+                prev_info: dict | None = None   # verdict of position i-1
+                prev_board: chess.Board | None = None
                 for i in range(total):
                     info = await self.engines.analyse(
                         board,
@@ -65,13 +71,26 @@ class AnalysisRunner:
                         self.store.set_move_fields(
                             game_id, i, eval_cp=info["cp"], eval_mate=info["mate"]
                         )
+                        # quality + "why" for the move that led here: the PV
+                        # of the position before it is the better line, the
+                        # PV of this position is the opponent's punishment
+                        if prev_info is not None and prev_board is not None:
+                            played = chess.Move.from_uci(moves[i - 1]["uci"])
+                            note = coach.explain_move(
+                                prev_board, played, board, prev_info, info
+                            )
+                            if note["quality"] is not None:
+                                self.store.set_move_fields(game_id, i, **note)
                     # best move at position i = best alternative for ply i+1
                     if i < len(moves) and info["best"]:
                         self.store.set_move_fields(
                             game_id, i + 1, best_move=info["best"]
                         )
                     if i < len(moves):
+                        prev_info, prev_board = info, board.copy()
                         board.push_uci(moves[i]["uci"])
+                    else:
+                        prev_info, prev_board = None, None
                     self.store.update_game(
                         game_id, analysis_progress=round((i + 1) / total, 3)
                     )

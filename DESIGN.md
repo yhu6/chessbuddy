@@ -323,6 +323,18 @@ broadcast: clock state rides on every WS event; client interpolates locally
   baked into exported PGN. Progress via `analysis_status` / 
   `analysis_progress`; MockFish's material eval keeps the whole flow
   testable without Stockfish.
+- **"Why was that bad?" explanations (coach.py):** the analysis already
+  holds the engine's PV for the position before and after each move — the
+  before-PV is the better line, the after-PV is the opponent's punishment.
+  From the same two analyse calls (zero extra engine time) each move gets:
+  `quality` + `loss_cp` (server-side classification, thresholds above),
+  `best_san`/`best_line_san` (the alternative), `refut_uci`/`refut_san`/
+  `refut_line_san` (the punishment), and a one-sentence `why` — a forced
+  mate allowed or missed (from mate scores), a piece hung along the
+  punishment line (material walk + static en-prise scan), a missed material
+  win on the engine's line, or a plain eval swing. The replay view shows
+  the sentence in a why-panel with green (better) / red (punishment) board
+  arrows; PGN export adds `?!`/`?`/`??` NAGs plus the sentence as a comment.
 
 ## 10. API Surface (draft)
 
@@ -374,9 +386,16 @@ games(id TEXT PK,            -- short shareable code
       created_ms, updated_ms)
 moves(game_id, ply, uci, san, fen_after,
       clk_ms INT NULL, eval_cp INT NULL, eval_mate INT NULL, best_move TEXT,
+      quality TEXT NULL,      -- best|good|inaccuracy|mistake|blunder
+      loss_cp INT NULL,       -- mover-POV centipawn loss
+      best_san TEXT NULL, best_line_san TEXT NULL,
+      refut_uci TEXT NULL, refut_san TEXT NULL, refut_line_san TEXT NULL,
+      why TEXT NULL,          -- one-sentence explanation of the verdict
       hint_used INT, took_ms INT,
       PRIMARY KEY(game_id, ply))
 -- indexes: games(status, updated_ms), moves(game_id)
+-- moves gained quality/loss_cp/best_*/refut_*/why columns after v1:
+-- old DBs are migrated at startup (PRAGMA table_info + ALTER TABLE ADD COLUMN).
 ```
 
 ## 12. Project Layout

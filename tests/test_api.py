@@ -206,8 +206,45 @@ def test_analyze_endpoint(client):
         time.sleep(0.05)
     assert st["game"]["analysis_status"] == "done"
     assert all(m["eval_cp"] is not None for m in st["moves"])
+
+    # quality + explanation are serialized per move (regression guard: the
+    # replay view reads these directly — dropping one breaks the why panel)
+    keys = ("quality", "loss_cp", "best_san", "best_line_san",
+            "refut_uci", "refut_san", "refut_line_san", "why")
+    assert all(all(k in m for k in keys) for m in st["moves"])
+    assert all(m["quality"] in ("best", "good", "inaccuracy", "mistake", "blunder")
+               for m in st["moves"])
+
+    # 2. g4?? walks into fool's mate: blunder, refutation Qh4#
+    g4 = st["moves"][2]
+    assert g4["san"] == "g4"
+    assert g4["quality"] == "blunder"
+    assert "mate" in (g4["why"] or "")
+    assert g4["refut_uci"] == "d8h4"
+    assert g4["refut_san"] == "Qh4#"
+    assert g4["loss_cp"] >= 250
+
+    # the mating move itself was the engine's top choice
+    assert st["moves"][3]["quality"] == "best"
+
+    # annotations are baked into the PGN: $4 NAG + the why sentence
     pgn = client.get(f"/api/games/{gid}/pgn").text
+    assert "g4 $4" in pgn
+    assert g4["why"] in pgn
     assert "[%eval" in pgn
+
+
+def test_app_code_sent_no_cache(client):
+    # regression: browsers heuristically cached js/index.html across deploys,
+    # so a server update left users on the old SPA code (missing UI features)
+    r = client.get("/js/replay.js")
+    assert r.status_code == 200
+    assert r.headers["cache-control"] == "no-cache"
+    r = client.get("/")
+    assert r.headers["cache-control"] == "no-cache"
+    # vendored libs are pinned — heuristic caching is fine there
+    r = client.get("/vendor/cm-chessboard/src/Chessboard.js")
+    assert "cache-control" not in r.headers
 
 
 def test_state_moves_include_fen_after(client):

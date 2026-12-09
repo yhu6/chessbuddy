@@ -212,15 +212,41 @@ class MockUci:
                 return ["info depth 0 score mate 0", "bestmove (none)"]
             return ["info depth 0 score cp 0", "bestmove (none)"]
 
-        cp_white = material_cp(board)
-        # UCI score is from the side-to-move POV
-        cp_stm = cp_white if board.turn == chess.WHITE else -cp_white
-        pv = move.uci()
-        out = [
-            f"info depth {max(1, depth)} score cp {cp_stm} pv {pv}",
-            f"bestmove {pv}",
-        ]
+        # a short deterministic PV: both sides keep playing the policy
+        pv = self._pv_line(board, move, 3)
+        out: list[str] = []
+        sim = board.copy()
+        for uci in pv:
+            sim.push_uci(uci)
+        if sim.is_checkmate() and len(pv) % 2 == 1:
+            # the mover delivered the mating move of the line
+            out.append(
+                f"info depth {max(1, depth)} score mate {(len(pv) + 1) // 2} pv {' '.join(pv)}"
+            )
+        else:
+            # static material eval at the end of the line (mover POV)
+            cp_white = material_cp(sim)
+            cp_stm = cp_white if board.turn == chess.WHITE else -cp_white
+            out.append(
+                f"info depth {max(1, depth)} score cp {cp_stm} pv {' '.join(pv)}"
+            )
+        out.append(f"bestmove {move.uci()}")
         return out
+
+    def _pv_line(self, board: chess.Board, first: chess.Move, n: int) -> list[str]:
+        """n-ply continuation in which both sides play the policy."""
+        moves = [first.uci()]
+        b = board.copy()
+        b.push(first)
+        for _ in range(n - 1):
+            if b.is_checkmate() or b.is_stalemate() or b.is_insufficient_material():
+                break
+            m = choose_move(b, effective_level(self.opts))
+            if m is None:
+                break
+            moves.append(m.uci())
+            b.push(m)
+        return moves
 
 
 def main() -> None:

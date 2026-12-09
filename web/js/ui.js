@@ -82,8 +82,11 @@ export function renderMoveList(container, moves, { currentPly = -1, showBadges =
   container.scrollTop = container.scrollHeight;
 }
 
-// centipawn-loss quality from white-POV evals (DESIGN.md §9)
+// centipawn-loss quality from white-POV evals (DESIGN.md §9).
+// The server now computes this during analysis (moves[].quality); the local
+// version stays as a fallback for games analyzed before that column existed.
 export function moveQuality(m, moves, startEval) {
+  if (m.quality) return m.quality;
   if (m.eval_cp === null || m.eval_cp === undefined) return null;
   const prev = m.ply === 1
     ? (startEval !== null && startEval !== undefined ? startEval : 0)

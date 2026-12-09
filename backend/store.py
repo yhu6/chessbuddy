@@ -52,12 +52,33 @@ CREATE TABLE IF NOT EXISTS moves(
   eval_cp INTEGER,                   -- white-POV eval of position AFTER this ply
   eval_mate INTEGER,                 -- white-POV mate distance, if mate
   best_move TEXT,                    -- engine best alternative BEFORE this ply
+  quality TEXT,                      -- best|good|inaccuracy|mistake|blunder
+  loss_cp INTEGER,                   -- mover-POV centipawn loss of this move
+  best_san TEXT,                     -- SAN of the engine's alternative
+  best_line_san TEXT,                -- engine's preferred line, space-joined SAN
+  refut_uci TEXT,                    -- first move of the punishment line
+  refut_san TEXT,                    -- its SAN
+  refut_line_san TEXT,               -- punishment line, space-joined SAN
+  why TEXT,                          -- human explanation of the verdict
   hint_used INTEGER DEFAULT 0,
   took_ms INTEGER,
   PRIMARY KEY(game_id, ply)
 );
 CREATE INDEX IF NOT EXISTS idx_moves_game ON moves(game_id);
 """
+
+# (column, declaration) pairs added to `moves` after the quality/explanation
+# feature — old databases get them via ALTER TABLE at startup.
+MOVES_MIGRATION_COLUMNS = (
+    ("quality", "TEXT"),
+    ("loss_cp", "INTEGER"),
+    ("best_san", "TEXT"),
+    ("best_line_san", "TEXT"),
+    ("refut_uci", "TEXT"),
+    ("refut_san", "TEXT"),
+    ("refut_line_san", "TEXT"),
+    ("why", "TEXT"),
+)
 
 GAME_PUBLIC_COLUMNS = (
     "id, mode, status, result, termination, reason, white_name, black_name,"
@@ -81,8 +102,17 @@ class Store:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA busy_timeout=5000")
         self._conn.executescript(SCHEMA)
-        self._conn.commit()
         self._lock = threading.RLock()
+        self._migrate()
+        self._conn.commit()
+
+    def _migrate(self) -> None:
+        """Add columns introduced after a database was first created."""
+        with self._lock:
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(moves)")}
+            for name, decl in MOVES_MIGRATION_COLUMNS:
+                if name not in cols:
+                    self._conn.execute(f"ALTER TABLE moves ADD COLUMN {name} {decl}")
 
     # ------------------------------------------------------------------ ids
     def new_id(self, k: int = 8) -> str:

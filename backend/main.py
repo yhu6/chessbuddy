@@ -6,7 +6,7 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
 from . import config
@@ -19,6 +19,19 @@ from .ws import Hub
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 log = logging.getLogger("chessbuddy")
+
+# App code (index.html, js/, css/) changes between deploys; browsers must
+# revalidate it instead of serving stale ES modules from heuristic cache.
+# `no-cache` + ETag still gives cheap 304s; vendor/ stays heuristic (pinned).
+_NO_CACHE_PREFIXES = ("/js/", "/css/")
+
+
+async def _revalidate_app_code(request: Request, call_next) -> Response:
+    response = await call_next(request)
+    path = request.url.path
+    if path in ("/", "/index.html") or path.startswith(_NO_CACHE_PREFIXES):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 def build_app(db_path=None, engine_command=None, pool_size=None) -> FastAPI:
@@ -57,6 +70,7 @@ def build_app(db_path=None, engine_command=None, pool_size=None) -> FastAPI:
             store.close()
 
     app = FastAPI(title="ChessBuddy", lifespan=lifespan)
+    app.middleware("http")(_revalidate_app_code)
     app.state.store = store
     app.state.engines = engines
     app.state.service = service

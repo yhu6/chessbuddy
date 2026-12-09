@@ -44,14 +44,14 @@ SSH to this host"** below.
 | **Time controls** | Bullet/Blitz/Rapid/Classical presets, custom base+increment, or no clock at all. Server-authoritative clocks with 1s adjudication |
 | **Pause** | ⏸ Pause (instant in hotseat/engine, mutual consent online) |
 | **Recording & replay** | Every game is stored as PGN (`⬇ PGN`); replay with ⏮◀▶⏭, arrow keys, move list; paste any external PGN via *Import PGN* |
-| **Post-game analysis** | 🔍 Analyze — engine scores every position → eval graph, best/inaccuracy/mistake/blunder badges, `[%eval]` in exported PGN |
+| **Post-game analysis** | 🔍 Analyze — engine scores every position → eval graph, best/inaccuracy/mistake/blunder badges, and a *why* panel explaining each bad move (forced mate allowed, piece hung along the refutation line, missed win — with the engine's better line and punishment line as board arrows). `?!`/`?`/`??` NAGs + comments baked into the exported PGN |
 
 ## Commands
 
 ```bash
 ./run.sh             # start server on 127.0.0.1:8123
 ./run.sh --lan       # bind 0.0.0.0 to play across your LAN
-./run-tests.sh       # pytest suite (45 tests; real-engine test auto-detected)
+./run-tests.sh       # pytest suite (62 tests; real-engine test auto-detected)
 ```
 
 Config via env: `CHESSBUDDY_HOST`, `CHESSBUDDY_PORT`, `CHESSBUDDY_ENGINE`,
@@ -137,7 +137,8 @@ OpenAPI docs at `http://127.0.0.1:8123/docs`.
 ```
 backend/   FastAPI app: game.py (rules/clocks), engine.py (UCI pool),
            mock_engine.py (MockFish, speaks real UCI), pgn.py, analysis.py,
-           store.py (SQLite), api.py, ws.py, main.py
+           coach.py (move quality + "why" explanations), store.py (SQLite),
+           api.py, ws.py, main.py
 web/       index.html + js/ (no build step) + vendor/cm-chessboard (pinned)
 tests/     pytest: unit, API, engine-integration
 engine/    Stockfish binary (downloaded by setup.sh, gitignored)
